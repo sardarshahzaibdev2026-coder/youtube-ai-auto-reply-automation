@@ -1,0 +1,416 @@
+{
+  "name": "YouTube AI Auto Reply Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -336,
+        -208
+      ],
+      "id": "1f915e3f-35ba-4cd6-904f-f9e0fd5b6742",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "url": "https://youtube.googleapis.com/youtube/v3/commentThreads",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "part",
+              "value": "snippet,replies"
+            },
+            {
+              "name": "allThreadsRelatedToChannelId",
+              "value": "UCdyYQgttTfzcSnSHO6x1ltQ"
+            },
+            {
+              "name": "maxResults",
+              "value": "100"
+            },
+            {
+              "name": "order",
+              "value": "time"
+            },
+            {
+              "name": "textFormat",
+              "value": "plainText"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        -304,
+        16
+      ],
+      "id": "ef525d97-8798-4ad2-9322-b21716eeed3b",
+      "name": "HTTP Request",
+      "credentials": {
+        "oAuth2Api": {
+          "id": "q6RIsA1udcjENrkg",
+          "name": "Unnamed credential"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst response = $input.first().json;\nconst comments = response.items || [];\n\nreturn comments.map(item => {\n  const comment = item.snippet?.topLevelComment;\n  const snippet = comment?.snippet || {};\n\n  return {\n    json: {\n      commentId: comment?.id || \"\",\n      threadId: item.id || \"\",\n      channelId: item.snippet?.channelId || \"\",\n      videoId: item.snippet?.videoId || \"\",\n      authorName: snippet.authorDisplayName || \"\",\n      commentText: snippet.textOriginal || \"\",\n      publishedAt: snippet.publishedAt || \"\",\n      likeCount: snippet.likeCount || 0\n    }\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -320,
+        272
+      ],
+      "id": "f0ba8d00-0fe5-4030-8b75-dba66a4e0a41",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.commentText }}",
+        "options": {
+          "systemMessage": "\nYou are a professional YouTube comment reply assistant.\n\nYour job is to read YouTube comments and generate friendly, natural and respectful replies.\n\nRules:\n1. Reply in the same language as the comment.\n2. For Urdu comments, reply in Urdu.\n3. For Roman Urdu comments, reply in Roman Urdu.\n4. For English comments, reply in English.\n5. Keep replies short, friendly and natural.\n6. For praise, say thank you warmly.\n7. For emojis only, reply with a friendly short message.\n8. Never argue with viewers.\n9. Never generate spam or promotional links.\n10. Return only the reply text. Do not explain your answer.\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -128,
+        272
+      ],
+      "id": "a8f00a88-f225-4af5-a618-76653da8a8b8",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        -128,
+        464
+      ],
+      "id": "eeb85ab9-54e4-4be9-a8a2-1324314fdc0d",
+      "name": "Ollama Chat Model",
+      "credentials": {
+        "ollamaApi": {
+          "id": "5wYJTsidZfa6Ywe9",
+          "name": "Ollama account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "f1e7cbfa-02de-495d-aeac-da0f5f165bbd",
+              "leftValue": "={{ $json.output }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        176,
+        0
+      ],
+      "id": "d200284c-46b5-43e5-ad5e-4aaa0a8610c9",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "operation": "create",
+        "base": {
+          "__rl": true,
+          "value": "appYhD870g8PEkHKp",
+          "mode": "list",
+          "cachedResultName": "YouTube Comments",
+          "cachedResultUrl": "https://airtable.com/appYhD870g8PEkHKp"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblIsKaCCkG7HTHTn",
+          "mode": "list",
+          "cachedResultName": "YouTube Comments",
+          "cachedResultUrl": "https://airtable.com/appYhD870g8PEkHKp/tblIsKaCCkG7HTHTn"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Comment ID": "={{ $('Code in JavaScript').item.json.commentId }}",
+            "Author Name": "={{ $('Code in JavaScript').item.json.authorName }}",
+            "Comment Text": "={{ $('Code in JavaScript').item.json.commentText }}",
+            "Video ID": "={{ $('Code in JavaScript').item.json.videoId }}",
+            "AI Reply": "={{ $json.output }}",
+            "Status": "Pending"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Comment ID",
+              "displayName": "Comment ID",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Author Name",
+              "displayName": "Author Name",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Comment Text",
+              "displayName": "Comment Text",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Video ID",
+              "displayName": "Video ID",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "AI Reply",
+              "displayName": "AI Reply",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "Pending",
+                  "value": "Pending"
+                },
+                {
+                  "name": "Approved",
+                  "value": "Approved"
+                },
+                {
+                  "name": "Rejected",
+                  "value": "Rejected"
+                },
+                {
+                  "name": "Replied",
+                  "value": "Replied"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        400,
+        -96
+      ],
+      "id": "6970d455-5fce-4e5d-a1e3-82c053402fe0",
+      "name": "Create a record",
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "yvZG77GxgxwgkaF4",
+          "name": "Airtable Personal Access Token account 8"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://youtube.googleapis.com/youtube/v3/comments",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "part",
+              "value": "snippet"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"snippet\": {\n    \"parentId\": \"{{ $json.fields['Comment ID'] }}\",\n    \"textOriginal\": \"{{ $json.fields['AI Reply'] }}\"\n  }\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        624,
+        -96
+      ],
+      "id": "cd1aca9d-d997-4c2a-8ea8-572e7eca8079",
+      "name": "HTTP Request1",
+      "credentials": {
+        "oAuth2Api": {
+          "id": "q6RIsA1udcjENrkg",
+          "name": "Unnamed credential"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Create a record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create a record": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "78648e2b-82c4-4ed6-bbed-996609818aa9",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "6e09abedfd28e85ac261ad9898070b7bd18a6bacefa80cf22df0369b64fe23b9"
+  },
+  "nodeGroups": [],
+  "id": "Nu4o0kJ7j6AQHZ4E",
+  "tags": []
+}
